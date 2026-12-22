@@ -116,11 +116,80 @@ B.Rubber=function(m,at)
 	end
 	return core
 end
+local forms={}
+M.Logos.Magma="🌋"; M.Tag.Magma="Lava Surf"; forms.Magma={"crag",C(255,84,37),C(255,207,92)}
+M.Logos.Dark="🌑"; M.Tag.Dark="Void Drift"; forms.Dark={"orbit",C(135,87,237),C(202,154,255)}
+M.Logos.Sand="⌛"; M.Tag.Sand="Dune Sail"; forms.Sand={"bands",C(235,173,84),C(255,242,188)}
+M.Logos.Rocket="🚀"; M.Tag.Rocket="Jet Ride"; forms.Rocket={"fins",C(243,75,66),C(255,215,152)}
+M.Logos.Blade="🗡️"; M.Tag.Blade="Edge Step"; forms.Blade={"blades",C(145,182,215),C(244,253,255)}
+M.Logos.Dough="🥨"; M.Tag.Dough="Rolling Dough"; forms.Dough={"ring",C(255,224,177),C(204,146,101)}
+M.Logos.Lightning="⚡"; M.Tag.Lightning="Storm Ride"; forms.Lightning={"bolts",C(70,187,255),C(239,255,255)}
+M.Logos.Pain="💥"; M.Tag.Pain="Repulse"; forms.Pain={"pads",C(255,132,186),C(255,228,245)}
+M.Logos.Venom="☠️"; M.Tag.Venom="Toxic Wings"; forms.Venom={"fangs",C(163,73,219),C(182,255,86)}
+M.Logos.Dragon="🐉"; M.Tag.Dragon="Dragon Wings"; forms.Dragon={"horns",C(242,87,56),C(255,202,80)}
+M.Logos.Kitsune="🦊"; M.Tag.Kitsune="Spirit Glide"; forms.Kitsune={"tails",C(66,143,255),C(102,255,243)}
+M.Logos.Phoenix="🪶"; M.Tag.Phoenix="Dawn Wings"; forms.Phoenix={"plumes",C(255,160,51),C(80,255,240)}
+
+local function sculpt(m,at,spec)
+ local kind,c,a=table.unpack(spec)
+ local V,F,A=Vector3.new,CFrame.new,CFrame.Angles
+ local origin=F(at)
+ local function part(shape,size,pose,tint,glow)
+  return P(m,shape,size,origin*pose,tint,glow and Enum.Material.Neon or Enum.Material.SmoothPlastic,0,"Detail")
+ end
+ local core=P(m,"Ball",kind=="ring" and V(2.7,2.7,2.7) or V(4.4,4.7,4.4),origin,c,Enum.Material.SmoothPlastic,0,"Fruit")
+ for i=1,9 do
+  local angle=i*math.pi*2/9
+  local yaw=A(0,angle,0)
+  local wheel=A(0,0,angle)
+  if kind=="plumes" then
+   for _,sign in ipairs({-1,1}) do
+    local wing=F(sign*(1.65+i*.27),-1.4+i*.39,-.32)*A(0,0,-sign*(.8-i*.045))
+    part("Ball",V(.64,2.6,.48),wing,c:Lerp(a,i/10))
+    part("Wedge",V(.43,.9,.32),wing*F(0,1.34,0),a,true)
+   end
+  elseif kind=="tails" then
+   part("Ball",V(1.1,3.7,1.2),wheel*F(0,2.65,-1),c)
+   part("Wedge",V(.85,1.35,.8),wheel*F(0,4,-1),a,true)
+  elseif kind=="ring" then
+   part("Ball",V(2.4,1.9,2.6),wheel*F(0,1.85,0),c)
+   part("Block",V(.18,.64,.15),wheel*F(0,2,1.32)*A(0,0,.5),a)
+  elseif kind=="orbit" then
+   part("Ball",V(.55,.55,.55),A(.45,0,.4)*yaw*F(0,0,3.1),a,true)
+  elseif kind=="bands" then
+   local y=(i-5)*.47
+   local d=math.sqrt(1-(y/2.5)^2)*5
+   part("Cyl",V(.34,d,d),F(0,y,0)*A(0,0,1.57),i%2==0 and a or c)
+  elseif kind=="blades" or kind=="bolts" then
+   part("Wedge",V(.77,2.6,.47),wheel*F(0,2.54,0)*A(.3,0,.48),a,kind=="bolts")
+  elseif kind=="crag" then
+   part("Block",V(1.22,2.65,1.1),yaw*F(0,.38*math.sin(i),1.76)*A(.24,0,.3),C(57,32,34))
+   part("Ball",V(.4,.55,.35),yaw*F(0,-1.5,1.88),a,true)
+  elseif kind=="fins" and i%3==0 then
+   part("Wedge",V(.72,3,1.9),yaw*F(0,-.7,2.4),a)
+  elseif kind=="pads" and i<=4 then
+   part("Ball",V(.82,.99,.65),F((i-2.5)*.9,1.12-.2*math.abs(i-2.5),1.82),a)
+  elseif kind=="horns" or kind=="fangs" then
+   part("Ball",V(1.25,1.5,.65),yaw*F(0,-.7,1.94),c:Lerp(a,i%3*.18))
+  end
+ end
+ if kind=="pads" then part("Ball",V(2.6,1.7,.8),F(0,-.55,2.03),a) end
+ if kind=="fins" then part("Cyl",V(.8,2.3,2.3),F(0,-2,0)*A(0,0,1.57),C(48,54,76)) end
+ for _,sign in ipairs({-1,1}) do
+  if kind=="horns" or kind=="tails" or kind=="fangs" then
+   part("Wedge",V(1,2.25,1.1),F(sign*1.4,1.93,0)*A(0,0,-sign*.34),a)
+   part("Ball",V(.83,.33,.35),F(sign*.86,.2,2.06)*A(0,0,sign*.32),a,true)
+   if kind=="fangs" then part("Wedge",V(.44,1.3,.6),F(sign*.73,-1.22,2.1)*A(3.14,0,0),a) end
+  end
+ end
+ emit(core,a,7,1.7,.34,.8)
+ return core
+end
 function M.Build(id,parent,at)
 	local b=B[id]
 	local m=parent
 	local core
-	if b then core=b(m,at) end
+	if b then core=b(m,at) elseif forms[id] then core=sculpt(m,at,forms[id]) end
 	if not core then core=P(m,"Ball",Vector3.new(5,5,5),CFrame.new(at),C(255,255,255),Enum.Material.Neon,0,"Fruit") end
  local info=require(script.Parent.FruitDefinitions)[id]
  if info then
@@ -301,7 +370,7 @@ function L.groundAt(x,z)
 	return r and r.Position or nil
 end
 return L
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX00000001"><Properties><string name="Name">FruitDefinitions</string><ProtectedString name="Source"><![CDATA[-- FruitDefinitions (shared): the 9 Devil Fruits. Each fruit has Z X C V F moves + an infinite travel move on G.
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX00000001"><Properties><string name="Name">FruitDefinitions</string><ProtectedString name="Source"><![CDATA[-- FruitDefinitions (shared): the 21 Devil Fruits. Each fruit has Z X C V F moves + an infinite travel move on G.
 --   Z dash that damages | X forward projectiles | C fist / kick | V stun + damage over time | F ultimate
 local K=require(script.Parent.MoveKit)
 local fx,S=K.fx,K.S
@@ -314,6 +383,18 @@ local ranks={
  Light={"Epic",C(201,142,255)},Ghost={"Epic",C(201,142,255)},
  Rubber={"Legendary",C(255,197,84)},Diamond={"Mythic",C(255,108,145)}
 }
+PRICES.Magma=320; ranks.Magma=ranks.Light
+PRICES.Dark=340; ranks.Dark=ranks.Light
+PRICES.Sand=195; ranks.Sand=ranks.Ice
+PRICES.Rocket=100; ranks.Rocket=ranks.Smoke
+PRICES.Blade=145; ranks.Blade=ranks.Eagle
+PRICES.Dough=465; ranks.Dough=ranks.Rubber
+PRICES.Lightning=490; ranks.Lightning=ranks.Rubber
+PRICES.Pain=450; ranks.Pain=ranks.Rubber
+PRICES.Venom=565; ranks.Venom=ranks.Diamond
+PRICES.Dragon=720; ranks.Dragon=ranks.Diamond
+PRICES.Kitsune=750; ranks.Kitsune=ranks.Diamond
+PRICES.Phoenix=525; ranks.Phoenix=ranks.Rubber
 local MAST={Z=1,X=20,C=50,V=100,F=200}
 local CD={Z=3,X=6,C=8,V=12,F=26}
 local COST={Z=10,X=18,C=22,V=28,F=45}
@@ -357,7 +438,7 @@ def("Ice","Ice Fruit","Elemental","ice",TRAVEL("Skate","Ice Skate",72,"ice"),{
 		S(3.2,{fx={fx("pillar","ice",{h=90,w=15,dur=1,at="target"}),fx("ring","ice",{r=28,dur=.6,at="target"}),fx("slam","ice",{r=22,at="target"})},hit={shape="sphere",at="target",r=24,dmg=210,knock=95}}),
 	})})
 -- ===== LIGHT =====
-def("Light","Light Fruit","Elemental","light",TRAVEL("Run","Light Speed",98,"light"),{
+def("Light","Light Fruit","Elemental","light",TRAVEL("Fly","Light Flight",98,"light"),{
 	Z=mv("Light Streak","Streak forward at the speed of light.",K.dash{th="light",dist=75,dur=.22,dmg=40,w=4,status={{kind="shock",dur=2,dps=8}}}),
 	X=mv("Solar Spears","Launch three elemental shots forward.",K.volley{th="light",proj="spear",n=11,every=.11,dmg=24,r=8,size=3}),
 	C=mv("Light Kick","A kick faster than the eye. Massive damage.",K.strike{th="light",limb="kick",dmg=130,size=9,knock=80,lunge=22}),
@@ -440,6 +521,47 @@ def("Rubber","Rubber Fruit","Special","rubber",TRAVEL("Bounce","Gum Bounce",34,"
 		S(.9,{rain={n=14,every=.09,spread=14,at="target",h=80,fall=.45,proj="gum",size=3.4,th="rubber",dmg=20,r=8,knock=30}}),
 		S(2.8,{fx={fx("limb","rubber",{type="fist",size=22,at="target"}),fx("slam","rubber",{r=26,at="target"}),fx("ring","rubber",{r=30,dur=.6,at="target"})},hit={shape="sphere",at="target",r=26,dmg=215,knock=110}}),
 	})})
+local function newFruit(id,category,th,travel,n,kind,proj,cage,final,limb,t,force)
+ local dot=kind=="slow" and {kind=kind,dur=2.4,speed=.42} or {kind=kind,dur=3,dps=8}
+ local function effect(k,r,d)
+  return fx(k,th,{at="target",r=r,dur=d,h=44,w=13,n=12})
+ end
+ local fin=2.6+t*.2
+ local burst={shape="sphere",at="target",r=22,dmg=182+t*6,knock=85,status={dot}}
+ local beats={
+  S(0,{fx={fx("aura",th,{dur=fin}),effect("skyorb",9,fin),effect("ring",19,.5)}}),
+  S(.32,{fx={effect(final,17,fin-.4)},hit={shape="sphere",at="target",r=18,dmg=18,pull=force.pull,status={dot}},loop={n=5,every=.38}}),
+  S(.94,{rain={n=6+t,every=.12,spread=14,at="target",h=64,fall=.42,proj=proj,size=3,th=th,dmg=16,r=7}}),
+  S(fin,{fx={effect("slam",25,.5),effect("ring",31,.7),effect(final,22,.7)},hit=burst})
+ }
+ if id=="Dragon" then
+  table.insert(beats,3,S(.68,{fx={effect("vortex",16,1.9)},hit={shape="sphere",at="target",r=18,dmg=28,pull=34}}))
+ elseif id=="Phoenix" then
+  table.insert(beats,3,S(.7,{fx={fx("feathers",th,{dur=1.7}),effect("ring",20,.8)},hit={shape="sphere",at="target",r=16,dmg=22,lift={h=14,hold=.55,slam=32}}}))
+ elseif id=="Kitsune" then
+  beats[3].rain.n=9
+  table.insert(beats,3,S(.65,{fx={effect("cage",14,1.7)},hit={shape="sphere",at="target",r=14,dmg=24,status={{kind="stun",dur=1.2}}}}))
+ end
+ def(id,id.." Fruit",category,th,travel,{
+  Z=mv(n[1],"Dash through nearby enemies.",K.dash{th=th,dist=47+t*4,dmg=38+t,status={dot}}),
+  X=mv(n[2],"Fire a spread that converges on impact.",K.volley{th=th,proj=proj,n=10,every=.12,dmg=23,r=8,size=3.6,status={dot},knock=force.knock}),
+  C=mv(n[3],"Close the distance and strike.",K.strike{th=th,limb=limb,dmg=120+t*5,size=10,knock=66,status={dot}}),
+  V=mv(n[4],"Stun and inflict elemental damage.",K.bind{th=th,cage=cage,stun=2.6+t*.1,dot=dot,dmg=24}),
+  F=mv(n[5],"Trap the area and unleash a finishing blast.",beats)
+ })
+end
+newFruit("Magma","Elemental","magma",TRAVEL("Skate","Lava Surf",74,"magma"),{"Lava Plunge","Caldera Burst","Molten Hammer","Crater Lock","Volcanic Winter"},"burn","fireball","fire","pillar","fist",0,{})
+newFruit("Dark","Elemental","dark",TRAVEL("Fly","Void Drift",78,"dark"),{"Rift Step","Gravity Well","Abyss Kick","Event Horizon","Nightfall"},"drain","wisp","spirit","vortex","kick",1,{pull=32})
+newFruit("Sand","Elemental","sand",TRAVEL("Fly","Dune Sail",69,"sand"),{"Dust Shift","Scouring Gale","Dune Fist","Burial Seal","Desert Tempest"},"slow","shard","wind","vortex","fist",2,{})
+newFruit("Rocket","Special","rocket",TRAVEL("Fly","Jet Ride",85,"rocket"),{"Ignition","Cluster Salvo","Booster Kick","Blast Trap","Orbital Strike"},"burn","bomb","fire","pillar","kick",3,{knock=36})
+newFruit("Blade","Special","blade",TRAVEL("Run","Edge Step",76,"blade"),{"Steel Rush","Razor Fan","Heel Cutter","Iron Snare","Thousand Edges"},"bleed","feather","crystal","spikes","kick",0,{knock=20})
+newFruit("Dough","Special","dough",TRAVEL("Run","Rolling Dough",87,"dough"),{"Glaze Rush","Sticky Barrage","Dough Knuckle","Kneading Press","Midnight Bakery"},"slow","gum","gum","slam","fist",1,{pull=14})
+newFruit("Lightning","Elemental","lightning",TRAVEL("Fly","Storm Ride",105,"lightning"),{"Flash Step","Forked Bolt","Thunder Heel","Static Lock","Skybreaker"},"shock","spear","light","beam","kick",2,{})
+newFruit("Pain","Special","pain",TRAVEL("Bounce","Repulse",48,"pain"),{"Pulse Shift","Pressure Wave","Rebound Fist","Nerve Lock","Silent Requiem"},"shock","gum","spirit","slam","fist",3,{knock=55})
+newFruit("Venom","Special","venom",TRAVEL("Fly","Toxic Wings",80,"venom"),{"Viper Strike","Hydra Spit","Fang Fist","Toxin Cage","Plague Basin"},"poison","wisp","smoke","vortex","fist",0,{})
+newFruit("Dragon","Beast","dragon",TRAVEL("Fly","Dragon Wings",107,"dragon"),{"Scale Rush","Dragon Breath","Claw Fist","Ember Roar","Celestial Descent"},"burn","fireball","fire","pillar","fist",1,{})
+newFruit("Kitsune","Beast","kitsune",TRAVEL("Fly","Spirit Glide",101,"kitsune"),{"Fox Step","Foxfire Hunt","Spirit Heel","Moon Snare","Nine Tail Eclipse"},"drain","wisp","spirit","vortex","kick",2,{})
+newFruit("Phoenix","Beast","phoenix",TRAVEL("Fly","Dawn Wings",94,"phoenix"),{"Sunrise Dive","Blazing Pinions","Talon Kick","Solar Seal","Ashen Rebirth"},"burn","feather","fire","pillar","kick",3,{})
 return Fruits
 ]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX00000002"><Properties><string name="Name">CombatConfig</string><ProtectedString name="Source"><![CDATA[-- CombatConfig (shared): 4 fighting styles (free Combat + Water / Fire / Electric Kung Fu) and 3 swords
 -- (Katana, Cutlass, Black Sword). Every move has an M1 / Z / X / C and the same step system as fruits.
@@ -538,6 +660,19 @@ return Config
 local K={}
 local C=Color3.fromRGB
 K.Themes={
+magma={c=C(255,84,37),a=C(255,207,92),mat="Neon",aura="spark"},
+dark={c=C(135,87,237),a=C(202,154,255),mat="Neon",aura="spark"},
+sand={c=C(235,173,84),a=C(255,242,188),mat="Neon",aura="spark"},
+rocket={c=C(243,75,66),a=C(255,215,152),mat="Neon",aura="spark"},
+blade={c=C(145,182,215),a=C(244,253,255),mat="Neon",aura="spark"},
+dough={c=C(255,224,177),a=C(204,146,101),mat="Neon",aura="spark"},
+lightning={c=C(70,187,255),a=C(239,255,255),mat="Neon",aura="spark"},
+pain={c=C(255,132,186),a=C(255,228,245),mat="Neon",aura="spark"},
+venom={c=C(163,73,219),a=C(182,255,86),mat="Neon",aura="spark"},
+dragon={c=C(242,87,56),a=C(255,202,80),mat="Neon",aura="spark"},
+kitsune={c=C(66,143,255),a=C(102,255,243),mat="Neon",aura="spark"},
+phoenix={c=C(255,160,51),a=C(80,255,240),mat="Neon",aura="spark"},
+
 	fire    ={c=C(255,110,30), a=C(255,220,80), aura="fire",   mat="Neon"},
 	ice     ={c=C(150,220,255),a=C(255,255,255),aura="frost",  mat="Ice"},
 	light   ={c=C(255,240,130),a=C(255,255,255),aura="light",  mat="Neon"},
@@ -682,7 +817,7 @@ local function emitter(parent,th,o)
 	elseif a=="smoke" then local s=Instance.new("Smoke"); s.Size=o.size or 10; s.Color=Color3.fromRGB(80,80,90); s.Opacity=.55; s.RiseVelocity=3; s.Parent=parent; return s
 	elseif a=="light" or a=="spark" then
 		local s=Instance.new("Sparkles"); s.SparkleColor=T.c; s.Parent=parent
-		local l=Instance.new("PointLight"); l.Color=T.c; l.Range=18; l.Brightness=2; l.Parent=parent; return s
+		local l=Instance.new("PointLight"); l.Color=T.c; l.Range=18; l.Brightness=2; l.Parent=parent; s.Destroying:Once(function() if l.Parent then l:Destroy() end end); return s
 	end
 	local e=Instance.new("ParticleEmitter"); e.Color=ColorSequence.new(T.c,T.a); e.Rate=o.rate or 30; e.Lifetime=NumberRange.new(.6,1.1); e.Speed=NumberRange.new(2,6)
 	e.Size=NumberSequence.new({NumberSequenceKeypoint.new(0,(o.size or 8)*.12),NumberSequenceKeypoint.new(1,0)}); e.LightEmission=.6; e.SpreadAngle=Vector2.new(180,180); e.Parent=parent
@@ -812,8 +947,8 @@ function P.skyorb(ctx,f)
 end
 
 -- ===== projectiles (rain) =====
-function V.proj(kind,from,to,fall,size,th)
-	local T=theme(th); local dir=(to-from).Unit
+function V.proj(kind,from,to,fall,size,th,points)
+	local T=theme(th); if (to-from).Magnitude<.01 then from+=V3(0,.1,0) end; local dir=(to-from).Unit
 	local cf=CFrame.lookAt(from,to)
 	local p
 	if kind=="fireball" then p=ball(size,from,T.c,Enum.Material.Neon,0); local fi=Instance.new("Fire"); fi.Size=size*2; fi.Heat=10; fi.Parent=p
@@ -833,7 +968,20 @@ function V.proj(kind,from,to,fall,size,th)
 	tr.Transparency=NumberSequence.new({NumberSequenceKeypoint.new(0,.1),NumberSequenceKeypoint.new(1,1)}); tr.WidthScale=NumberSequence.new(1.4); tr.Parent=p
 	local target=(kind=="spear" or kind=="shard" or kind=="feather") and CFrame.lookAt(to,to+dir) or CF(to)
 	if kind=="coil" then target=CF(to)*CFrame.Angles(0,0,rad(90)) end
-	TS:Create(p,TweenInfo.new(fall,Enum.EasingStyle.Linear),{CFrame=target}):Play()
+	if points then
+  local start=os.clock()
+  local n=#points-1
+  local conn
+  conn=RunService.RenderStepped:Connect(function()
+   if not p.Parent then conn:Disconnect(); return end
+   local u=math.clamp((os.clock()-start)/fall,0,1)
+   local i=math.min(n,1+math.floor(u*n))
+   local a,b=points[i],points[i+1]
+   local pos=a:Lerp(b,u*n-i+1)
+   if (b-a).Magnitude>.001 then p.CFrame=CFrame.lookAt(pos,pos+(b-a))*CFrame.Angles(0,0,u*7) end
+   if u>=1 then conn:Disconnect() end
+  end)
+ else TS:Create(p,TweenInfo.new(fall,Enum.EasingStyle.Linear),{CFrame=target}):Play() end
 	task.delay(fall,function()
 		p:Destroy()
 		local gp=to-V3(0,0,0)
@@ -1014,6 +1162,19 @@ function P.spikes(ctx,f)
 	V.shake(.8,.5)
 end
 
+function P.pool(ctx,f)
+ local T=theme(f.th)
+ local center=ctx.tpos-V3(0,2.6,0)
+ local puddle=mk(V3(.22,24,24),CF(center)*CFrame.Angles(0,0,rad(90)),T.c,Enum.Material.Neon,.42,Enum.PartType.Cylinder)
+ fade(puddle,f.dur,{Transparency=1})
+ for i=1,24 do
+  task.delay(i*.08,function()
+   local pos=center+K.rainOffset(ctx.seed,i,10)
+   local bubble=ball(.8,pos,T.a,Enum.Material.Neon,.15)
+   fade(bubble,.4,{Position=pos+V3(0,3,0),Transparency=1})
+  end)
+ end
+end
 function V.run(ctx,f) local fn=P[f.k]; if fn then local ok,err=pcall(fn,ctx,f) if not ok then warn("[VFX] "..tostring(f.k)..": "..tostring(err)) end end end
 V.P=P
 return V
@@ -3498,6 +3659,7 @@ local function dot(attacker,hum,st)
 		local t=0
 		while t<(st.dur or 3) and hum.Parent and hum.Health>0 and dotTok[hum][key]==tok do
 			task.wait(.5); t+=.5
+   if not hum.Parent or hum.Health<=0 or dotTok[hum][key]~=tok then break end
 			Targeting.damage(attacker,hum,(st.dps or 6)*.5)
 		end
 		if vis then vis:Destroy() end
@@ -3627,7 +3789,7 @@ local function applyHit(h,ctx,seen,elapsed,posOverride)
 	end
 end
 
-local function trajectory(p,cf,target,lane)
+local function trajectory(p,cf,target,lane,th)
  local from=cf.Position+Vector3.new(0,1,0)+cf.RightVector*lane*1.6
  local dest=target+cf.RightVector*lane*2.2
  local rp=RaycastParams.new()
@@ -3635,10 +3797,26 @@ local function trajectory(p,cf,target,lane)
  rp.FilterDescendantsInstances={p.Character}
  rp.RespectCanCollide=true
  rp.IgnoreWater=true
- local block=workspace:Raycast(from,dest-from,rp)
- if block then dest=block.Position end
- if (dest-from).Magnitude<.05 then dest=from+cf.LookVector*.05 end
- return {start=from,finish=dest,duration=math.clamp((dest-from).Magnitude/155,.11,.6)}
+ local high=({magma=19,venom=12,fire=10,rocket=15,diamond=9,sand=8,dragon=6})[th] or 3
+ local width=({blade=16,kitsune=15,eagle=14,dark=13,venom=10,light=4})[th] or 8
+ local points={from}
+ local distance=0
+ local last=from
+ for i=1,12 do
+  local u=i/12
+  local arc=math.sin(math.pi*u)
+  local side=lane*width
+  if th=="kitsune" or th=="ghost" then side+=math.sin(u*6.28+lane)*6 end
+  if th=="lightning" then side+=i%2==0 and 3 or -3 end
+  local nextPos=from:Lerp(dest,u)+(cf.RightVector*side+Vector3.yAxis*(high+math.abs(lane)*2))*arc
+  local wall=workspace:Raycast(last,nextPos-last,rp)
+  if wall then nextPos=wall.Position end
+  distance+=(nextPos-last).Magnitude
+  table.insert(points,nextPos)
+  last=nextPos
+  if wall then break end
+ end
+ return {start=from,points=points,finish=last,duration=math.clamp(distance/(th=="lightning" and 330 or 136),.18,.82)}
 end
 local function run(st,ctx)
 	local p=ctx.p
@@ -3646,7 +3824,20 @@ local function run(st,ctx)
 	if st.bolt then
   local shot=ctx.shots[st.bolt.lane+2]
   task.delay(shot.duration,function()
-   if current(ctx) then applyHit(st.bolt.hit,ctx,{},0,shot.finish) end
+   if not current(ctx) then return end
+   applyHit(st.bolt.hit,ctx,{},0,shot.finish)
+   if st.bolt.lane~=1 then return end
+   local th=st.bolt.th
+   if th=="venom" or th=="magma" or th=="dark" or th=="sand" then
+    for i=1,4 do
+     task.wait(.55)
+     if not current(ctx) then return end
+     applyHit({shape="sphere",r=12,dmg=9,pull=th=="dark" and 23 or nil},ctx,{},0,shot.finish)
+    end
+   elseif th=="lightning" or th=="light" then
+    task.wait(.2)
+    if current(ctx) then applyHit({shape="sphere",r=11,dmg=31,status={{kind="stun",dur=.55}}},ctx,{},0,shot.finish) end
+   end
   end)
  end
  if st.grace or st.dash then Dash:Grace(p,(st.dash and st.dash.dur or .3)+2.5) end
@@ -3685,7 +3876,7 @@ function S.cast(p,move,opts)
 	if move.Src=="Fruit" and move.Key=="X" then
   local dest=thum and tpos or cf.Position+cf.LookVector*78
   ctx.shots={}
-  for lane=-1,1 do ctx.shots[lane+2]=trajectory(p,cf,dest,lane) end
+  for lane=-1,1 do ctx.shots[lane+2]=trajectory(p,cf,dest,lane,move.Theme) end
   pkt.shots=ctx.shots
  end
  for _,pl in ipairs(Players:GetPlayers()) do
@@ -4980,7 +5171,9 @@ local Look=require(RS.Shared.FruitLook)
 local Config=require(RS.Shared.CombatConfig)
 local equip=RS:WaitForChild("Remotes"):WaitForChild("EquipFruit")
 local BG,CARD,TXT,DIM,ACC=Color3.fromRGB(14,18,28),Color3.fromRGB(26,32,48),Color3.fromRGB(240,242,248),Color3.fromRGB(150,158,178),Color3.fromRGB(255,208,90)
-local ORDER={"Flame","Ice","Light","Eagle","Smoke","SpringWorm","Diamond","Ghost","Rubber"}
+local ORDER={}
+for id in pairs(Fruits) do table.insert(ORDER,id) end
+table.sort(ORDER,function(a,b) return Fruits[a].Value<Fruits[b].Value or (Fruits[a].Value==Fruits[b].Value and a<b) end)
 
 local gui=Instance.new("ScreenGui"); gui.Name="InventoryUI"; gui.ResetOnSpawn=false; gui.DisplayOrder=5; gui.Parent=player:WaitForChild("PlayerGui")
 local function mk(class,props,parent) local o=Instance.new(class); for k,v in pairs(props) do o[k]=v end; o.Parent=parent; return o end
@@ -5347,7 +5540,7 @@ local function buildFruit(f)
 		rowEntries[key]={overlay=ov,name=nm,lock=lk,mastery=mastery}
 	end
 	for i,m in ipairs(f.Moves) do if m.Key~="G" then row(m.Key,m.Name,i+1,m.Mastery) end end
-	row("G",((f.Travel and f.Travel.Name) or "Travel").."  ∞",9,1)
+	row("G",f.Id=="Light" and "Fly • L toggles run" or ((f.Travel and f.Travel.Name) or "Travel").."  ∞",9,1)
 	builtFruit=f.Id
 end
 
@@ -5401,6 +5594,14 @@ local function refresh()
 	else builtFruit=nil end
 end
 
+rem:WaitForChild("FX").OnClientEvent:Connect(function(packet)
+ if packet.caster~=player.UserId or packet.src~="Fruit" then return end
+ local f=Fruits[packet.id]
+ local m=f and f.MovesByKey[packet.key]
+ if not m then return end
+ cdEnd["F:"..f.Id..packet.key]=os.clock()+m.Cooldown
+ if f==hasFruit() then startCd(rowEntries[packet.key],m.Cooldown) end
+end)
 local function fireFruit(key)
 	local f=hasFruit()
 	if not f then toast("Find or buy a Fruit first!",RED) return end
@@ -5411,9 +5612,8 @@ local function fireFruit(key)
 	if mastery<m.Mastery then toast("Need mastery "..m.Mastery.." for "..m.Name,RED) return end
 	local id="F:"..f.Id..key
 	if (cdEnd[id] or 0)>os.clock() then return end
-	cdEnd[id]=os.clock()+m.Cooldown
-	useFruit:FireServer(key)
-	startCd(rowEntries[key],m.Cooldown)
+	cdEnd[id]=os.clock()+.24
+ useFruit:FireServer(key)
 	playAnim(key=="C" and "heavy" or key=="Z" and "rush" or "cast"); sfx(SFX.cast,.45,1.3)
 end
 
@@ -5605,15 +5805,16 @@ end)
 local travelMode=""
 local flyLV,flyAO,platform
 local travelToken=0
+local riseUntil=0
 local rayP=RaycastParams.new(); rayP.FilterType=Enum.RaycastFilterType.Include; rayP.FilterDescendantsInstances={workspace.Terrain}
 local function myFruit() local id=player:GetAttribute("Fruit"); return (id and id~="") and Fruits[id] or nil end
-local function refreshChip() local f=myFruit(); chips.Strike.name.Text=f and "Travel ∞" or "Strike" end
+local function refreshChip() local f=myFruit(); chips.Strike.name.Text=f and (f.Travel.Mode=="Fly" and "Fly" or "Travel ∞") or "Strike" end
 local function cleanupTravel()
-	if flyLV then flyLV:Destroy(); flyLV=nil end
+	if flyLV then local h=flyLV.Parent and flyLV.Parent.Parent and flyLV.Parent.Parent:FindFirstChildOfClass("Humanoid"); if h then h.PlatformStand=false end; flyLV:Destroy(); flyLV=nil end
 	if flyAO then flyAO:Destroy(); flyAO=nil end
 	if platform then platform:Destroy(); platform=nil end
 	local c=player.Character; local hum=c and c:FindFirstChildOfClass("Humanoid")
-	if hum then hum.PlatformStand=false; hum.WalkSpeed=player:GetAttribute("BaseWalk") or 34; hum.JumpPower=require(game:GetService("ReplicatedStorage").Shared.WorldLayout).Speed.Jump end   -- v13: was 18 / 50
+	if hum and not player:GetAttribute("Stunned") then hum.PlatformStand=false; hum.WalkSpeed=player:GetAttribute("BaseWalk") or 34; hum.JumpPower=require(game:GetService("ReplicatedStorage").Shared.WorldLayout).Speed.Jump end   -- v13: was 18 / 50
 end
 local function setTravel(mode)
 	cleanupTravel(); travelToken+=1; local my=travelToken; travelMode=mode
@@ -5623,12 +5824,14 @@ local function setTravel(mode)
 	if not root or not hum then return end
 	if mode=="Fly" then
 		local att=root:FindFirstChild("RootRigAttachment") or Instance.new("Attachment",root)
-		flyLV=Instance.new("LinearVelocity"); flyLV.Attachment0=att; flyLV.RelativeTo=Enum.ActuatorRelativeTo.World; flyLV.VelocityConstraintMode=Enum.VelocityConstraintMode.Vector
+		riseUntil=os.clock()+.38
+  flyLV=Instance.new("LinearVelocity"); flyLV.Name="FruitFlight"; flyLV.Attachment0=att; flyLV.RelativeTo=Enum.ActuatorRelativeTo.World; flyLV.VelocityConstraintMode=Enum.VelocityConstraintMode.Vector
 		flyLV.MaxForce=1e7; flyLV.VectorVelocity=Vector3.zero; flyLV.Parent=root
 		flyAO=Instance.new("AlignOrientation"); flyAO.Attachment0=att; flyAO.Mode=Enum.OrientationAlignmentMode.OneAttachment; flyAO.RigidityEnabled=true; flyAO.CFrame=root.CFrame; flyAO.Parent=root
 		hum.PlatformStand=true
-	end
-	task.spawn(function()   -- the fruit's aura while travelling
+  flyLV.VectorVelocity=Vector3.new(0,28,0)
+ end
+ task.spawn(function()   -- the fruit's aura while travelling
 		while travelMode~="" and my==travelToken do
 			local ch=player.Character; local r=ch and ch:FindFirstChild("HumanoidRootPart")
 			if r then
@@ -5643,10 +5846,15 @@ end
 player:GetAttributeChangedSignal("Traveling"):Connect(function() setTravel(player:GetAttribute("Traveling") or "") end)
 player:GetAttributeChangedSignal("Fruit"):Connect(function() if travelMode~="" then setTravel("") end; refreshChip() end); refreshChip()
 player.CharacterAdded:Connect(function() cleanupTravel(); travelMode="" end)
+UIS.InputBegan:Connect(function(i,processed)
+ if not processed and i.KeyCode==Enum.KeyCode.L and player:GetAttribute("Fruit")=="Light" and player:GetAttribute("Traveling")=="Fly" then
+  setTravel(travelMode=="Fly" and "Run" or "Fly")
+ end
+end)
 RunService.Heartbeat:Connect(function(dt)
 	if travelMode=="" then return end
 	local f=myFruit(); local c=player.Character; local root=c and c:FindFirstChild("HumanoidRootPart"); local hum=c and c:FindFirstChildOfClass("Humanoid")
-	if not f or not root or not hum or hum.Health<=0 then return end
+	if not f or not root or not hum or hum.Health<=0 then cleanupTravel(); travelMode=""; return end
 	if player:GetAttribute("Stunned") then if flyLV then flyLV.VectorVelocity=Vector3.zero end return end
 	local speed=f.Travel.Speed
 	if travelMode=="Fly" and flyLV then
@@ -5660,8 +5868,11 @@ RunService.Heartbeat:Connect(function(dt)
 		if UIS:IsKeyDown(Enum.KeyCode.LeftShift) then dir-=Vector3.new(0,1,0) end
 		if dir.Magnitude<.1 and hum.MoveDirection.Magnitude>.1 then dir=hum.MoveDirection end   -- touch / gamepad
 		local v=(dir.Magnitude>.1) and dir.Unit*speed or Vector3.zero
+  if os.clock()<riseUntil and v.Y>=0 then v=Vector3.new(v.X,math.max(v.Y,28),v.Z) end
+  if UIS:GetFocusedTextBox() then v=Vector3.zero end
 		flyLV.VectorVelocity=flyLV.VectorVelocity:Lerp(v,math.min(1,dt*6))
-		if dir.Magnitude>.1 then flyAO.CFrame=CFrame.lookAt(Vector3.zero,Vector3.new(dir.X,0,dir.Z).Magnitude>.1 and Vector3.new(dir.X,0,dir.Z) or cf.LookVector) end
+		local heading=Vector3.new(cf.LookVector.X,0,cf.LookVector.Z)
+  if heading.Magnitude>.01 then flyAO.CFrame=CFrame.lookAt(Vector3.zero,heading) end
 	elseif travelMode=="Skate" or travelMode=="Run" then
 		hum.WalkSpeed=speed
 		-- skating / running on water: a platform of the fruit's element appears ahead of you
@@ -5684,7 +5895,8 @@ end)
 local function press(kind) if (cdEnd[kind] or 0)<=os.clock() then request:FireServer(kind) end end
 local function bind(name,kind,...)
 	CAS:BindActionAtPriority(name,function(_,state)
-		if state==Enum.UserInputState.Begin then press(kind) end
+		if UIS:GetFocusedTextBox() then return Enum.ContextActionResult.Pass end
+  if state==Enum.UserInputState.Begin then press(kind) end
 		return Enum.ContextActionResult.Sink
 	end,false,Enum.ContextActionPriority.High.Value,...)
 end
@@ -6294,20 +6506,24 @@ local function dash(ctx,d)
 	local char=ctx.char; local root=ctx.root; if not root then return end
 	local cam=workspace.CurrentCamera; local cl=cam.CFrame.LookVector
 	local dir=Vector3.new(cl.X,0,cl.Z); if dir.Magnitude<.01 then dir=root.CFrame.LookVector end
+ if root:FindFirstChild("FruitFlight") then dir=cl end
 	dir=dir.Unit
-	root.CFrame=CFrame.lookAt(root.Position,root.Position+dir)
+	if math.abs(dir.Y)<.99 then root.CFrame=CFrame.lookAt(root.Position,root.Position+dir) end
 	local att=root:FindFirstChild("RootRigAttachment") or Instance.new("Attachment",root)
-	local lv=Instance.new("LinearVelocity"); lv.Attachment0=att; lv.RelativeTo=Enum.ActuatorRelativeTo.World
+	local flight=root:FindFirstChild("FruitFlight")
+ if flight then flight.Enabled=false end
+ local lv=Instance.new("LinearVelocity"); lv.Attachment0=att; lv.RelativeTo=Enum.ActuatorRelativeTo.World
 	lv.VelocityConstraintMode=Enum.VelocityConstraintMode.Vector; lv.MaxForce=1e7; lv.VectorVelocity=dir*(d.dist/d.dur); lv.Parent=root
 	Debris:AddItem(lv,d.dur)
 	TS:Create(cam,TweenInfo.new(.08),{FieldOfView=70+12}):Play()
 	task.delay(.12,function() TS:Create(cam,TweenInfo.new(.35),{FieldOfView=70}):Play() end)
-	task.delay(d.dur,function() if root.Parent then root.AssemblyLinearVelocity=Vector3.new(dir.X*16,root.AssemblyLinearVelocity.Y,dir.Z*16) end end)
+	task.delay(d.dur,function() if flight and flight.Parent then flight.Enabled=true end; if root.Parent then root.AssemblyLinearVelocity=Vector3.new(dir.X*16,root.AssemblyLinearVelocity.Y,dir.Z*16) end end)
 end
 
 local RunService=game:GetService("RunService")
 local input=game:GetService("UserInputService")
 local active
+local endTravelShot
 local function releaseShot()
  local a=active
  if not a then return end
@@ -6327,22 +6543,13 @@ local function smooth(t)
 end
 local function ultimate(pkt,move,char)
  releaseShot()
+ if endTravelShot then endTravelShot() end
  local cam=workspace.CurrentCamera
  local hum=char and char:FindFirstChildOfClass("Humanoid")
  local root=char and char:FindFirstChild("HumanoidRootPart")
  local fruit=Fruits[pkt.id]
  if not cam or not root or not hum or hum.Health<=0 or cam.CameraType==Enum.CameraType.Scriptable or game:GetService("VRService").VREnabled then return end
  local travelling=(player:GetAttribute("Traveling") or "")~=""
- if travelling then
-  -- Leave steering intact when the player is already flying.
-  local hint=Instance.new("ScreenGui"); hint.Name="FlyingUltimate"; hint.ResetOnSpawn=false; hint.DisplayOrder=70; hint.Parent=player.PlayerGui
-  local title=Instance.new("TextLabel"); title.BackgroundColor3=Color3.fromRGB(6,10,19); title.BackgroundTransparency=.18
-  title.TextColor3=fruit.Color; title.Font=Enum.Font.GothamBlack; title.TextScaled=true; title.Text=string.upper(move.Name)
-  title.Position=UDim2.fromScale(.25,-.1); title.Size=UDim2.fromScale(.5,.075); title.Parent=hint
-  TS:Create(title,TweenInfo.new(.28),{Position=UDim2.fromScale(.25,.08)}):Play()
-  Debris:AddItem(hint,1.45)
-  return
- end
  local gui=Instance.new("ScreenGui")
  gui.Name="UltimateShot"; gui.ResetOnSpawn=false; gui.IgnoreGuiInset=true; gui.DisplayOrder=72; gui.Parent=player.PlayerGui
  local a={cam=cam,gui=gui,frame=cam.CFrame,focus=cam.Focus,fov=cam.FieldOfView,kind=cam.CameraType}
@@ -6368,7 +6575,8 @@ local function ultimate(pkt,move,char)
  local skip=Instance.new("TextButton")
  skip.Text=""; skip.Size=UDim2.fromScale(1,1); skip.BackgroundTransparency=1; skip.Parent=top
  skip.Activated:Connect(releaseShot)
- local climax=move.Steps[#move.Steps].t
+ local last=move.Steps[#move.Steps]
+ local climax=last.t+(last.rain and ((last.rain.n-1)*last.rain.every+last.rain.fall) or 0)
  local duration=climax+.7
  local start=os.clock()
  local dir=pkt.tpos-pkt.cf.Position
@@ -6380,6 +6588,7 @@ local function ultimate(pkt,move,char)
  filter.IgnoreWater=true; filter.RespectCanCollide=true
  local function update()
   local t=os.clock()-start
+  if travelling and (hum.MoveDirection.Magnitude>.05 or input:IsKeyDown(Enum.KeyCode.W) or input:IsKeyDown(Enum.KeyCode.A) or input:IsKeyDown(Enum.KeyCode.S) or input:IsKeyDown(Enum.KeyCode.D) or input:IsKeyDown(Enum.KeyCode.LeftShift)) then releaseShot(); return end
   if t>=duration or player.Character~=char or hum.Health<=0 or not root.Parent or workspace.CurrentCamera~=cam or cam.CameraType~=Enum.CameraType.Scriptable then releaseShot(); return end
   local weight=smooth(t/.18)*(1-smooth((t-climax-.28)/.42))
   top.Position=UDim2.fromScale(0,-.115*(1-weight)); bottom.Position=UDim2.fromScale(0,1-.115*weight)
@@ -6434,12 +6643,21 @@ fxRemote.OnClientEvent:Connect(function(pkt)
 		task.delay(st.t or 0,function()
 			local char=caster and caster.Character
    if char~=original or not original.Parent then return end
+   local h=char:FindFirstChildOfClass("Humanoid"); if not h or h.Health<=0 then return end
 			ctx.char=char; ctx.root=char and char:FindFirstChild("HumanoidRootPart")
 			for _,f in ipairs(st.fx or {}) do V.run(ctx,f) end
 			if st.bolt and pkt.shots then
     local b=st.bolt
     local shot=pkt.shots[b.lane+2]
-    V.proj(b.kind,shot.start,shot.finish,shot.duration,b.size,b.th)
+    V.proj(b.kind,shot.start,shot.finish,shot.duration,b.size,b.th,shot.points)
+    if b.lane==1 then
+     task.delay(shot.duration,function()
+      local th=b.th
+      local impact={cf=pkt.cf,tpos=shot.finish,seed=pkt.seed}
+      local shape=({venom="pool",magma="pool",dark="vortex",sand="vortex",lightning="beam",light="beam",blade="spikes",diamond="spikes",ice="spikes",dragon="pillar",fire="pillar",kitsune="vortex",rocket="slam",pain="slam",dough="slam"})[th] or "ring"
+      V.run(impact,{k=shape,th=th,at="target",r=12,h=27,w=6,dur=(shape=="vortex" or shape=="pool") and 2.2 or .48})
+     end)
+    end
     task.delay(shot.duration,function()
      V.run({cf=pkt.cf,tpos=shot.finish},{k="ring",th=b.th,at="target",r=b.hit.r,dur=.32})
     end)
@@ -6470,6 +6688,7 @@ local function finish()
  if connection then connection:Disconnect(); connection=nil end
  if scene then scene:Destroy(); scene=nil end
 end
+endTravelShot=finish
 local function reveal()
  releaseShot()
  finish()
@@ -6514,6 +6733,7 @@ local function reveal()
  local start=os.clock()
  connection=Run.RenderStepped:Connect(function()
   local u=(os.clock()-start)/1.55
+  if player:GetAttribute("Stunned") then finish(); return end
   if u>=1 or char~=player.Character or not root.Parent then finish(); return end
   local ease=1-(1-math.min(u*5,(1-u)*5,1))^3
   top.Position=UDim2.fromScale(0,-.1*(1-ease)); bottom.Position=UDim2.fromScale(0,1-.1*ease)
@@ -6526,6 +6746,8 @@ end
 player:GetAttributeChangedSignal("Traveling"):Connect(reveal)
 player:GetAttributeChangedSignal("Fruit"):Connect(finish)
 player.CharacterRemoving:Connect(finish)
+input.WindowFocusReleased:Connect(finish)
+script.Destroying:Connect(finish)
 ]]></ProtectedString></Properties></Item><Item class="LocalScript" referent="RBX09000007"><Properties><string name="Name">StatsUI.client</string><ProtectedString name="Source"><![CDATA[--[[
 Script:     StatsUI.client
 Type:       LocalScript
