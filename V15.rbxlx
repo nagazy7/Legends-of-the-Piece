@@ -3069,6 +3069,13 @@ function S:Request(p,kind)
 	if kind=="Travel" then
 		local id=p:GetAttribute("Fruit"); local f=(id and id~="") and Fruits[id] or nil
 		if not f or not f.Travel then return end
+  local character=p.Character
+  local humanoid=character and character:FindFirstChildOfClass("Humanoid")
+  if not humanoid or humanoid.Health<=0 or not character:FindFirstChild("HumanoidRootPart") then return end
+  if humanoid.SeatPart and (p:GetAttribute("Traveling") or "")=="" then
+   Notify.say(p,"Leave the seat before starting travel.")
+   return
+  end
 		if os.clock()-(travelAt[p] or 0)<.4 then return end
 		travelAt[p]=os.clock()
 		p:SetAttribute("Traveling",(p:GetAttribute("Traveling") or "")=="" and f.Travel.Mode or "")   -- infinite: no cooldown, no energy
@@ -3145,7 +3152,18 @@ task.spawn(function()
 		end
 	end
 end)
-local function track(p) p.CharacterAdded:Connect(function() lastPos[p]=nil; S:Grace(p,3); p:SetAttribute("Traveling","") end) end
+local function track(p)
+ local function spawnCharacter(c)
+  lastPos[p]=nil; travelAt[p]=nil; S:Grace(p,3); p:SetAttribute("Traveling","")
+  local h=c:WaitForChild("Humanoid",10)
+  if h and p.Character==c then
+   h.Died:Once(function() if p.Character==c then p:SetAttribute("Traveling","") end end)
+   h.Seated:Connect(function(on) if on and p.Character==c then p:SetAttribute("Traveling","") end end)
+  end
+ end
+ p.CharacterAdded:Connect(spawnCharacter)
+ if p.Character then task.spawn(spawnCharacter,p.Character) end
+end
 Players.PlayerAdded:Connect(track)
 for _,p in ipairs(Players:GetPlayers()) do track(p) end
 Players.PlayerRemoving:Connect(function(p) travelAt[p]=nil; cds[p]=nil; grace[p]=nil; lastPos[p]=nil; lastT[p]=nil; flags[p]=nil end)
@@ -3760,6 +3778,17 @@ local function center(h,ctx,elapsed)
 	elseif h.at=="travel" then return ctx.cf.Position+look*((h.f or 3)+(h.speed or 60)*(elapsed or 0)) end
 	return ctx.cf.Position
 end
+-- X splash should not reach a victim behind a wall or closed door.
+local function exposed(ctx,point,model,root)
+ local delta=root.Position-point
+ if delta.Magnitude<.05 then return true end
+ local rp=RaycastParams.new()
+ rp.FilterType=Enum.RaycastFilterType.Exclude
+ rp.FilterDescendantsInstances={ctx.character,model}
+ rp.RespectCanCollide=true
+ rp.IgnoreWater=true
+ return workspace:Raycast(point,delta,rp)==nil
+end
 local function applyHit(h,ctx,seen,elapsed,posOverride)
 	local pos=posOverride or center(h,ctx,elapsed); if not pos then return end
 	local r0=rootOf(ctx.p)
@@ -3768,8 +3797,8 @@ local function applyHit(h,ctx,seen,elapsed,posOverride)
 	for _,hum in ipairs(Targeting.near(pos,h.r or 8,ctx.p)) do
 		if not (seen and seen[hum]) then
 			local tr=hum.Parent:FindFirstChild("HumanoidRootPart")
-			local ok=true
-			if h.shape=="cone" then
+			local ok=not ctx.shots or exposed(ctx,pos,hum.Parent,tr)
+   if h.shape=="cone" then
 				local d=tr.Position-origin
 				ok=(d.Magnitude<1) or facing:Dot(d.Unit)>(h.ang or .1)
 			end
@@ -3810,7 +3839,7 @@ local function trajectory(p,cf,target,lane,th)
   if th=="lightning" then side+=i%2==0 and 3 or -3 end
   local nextPos=from:Lerp(dest,u)+(cf.RightVector*side+Vector3.yAxis*(high+math.abs(lane)*2))*arc
   local wall=workspace:Raycast(last,nextPos-last,rp)
-  if wall then nextPos=wall.Position end
+  if wall then nextPos=wall.Position+wall.Normal*.08 end
   distance+=(nextPos-last).Magnitude
   table.insert(points,nextPos)
   last=nextPos
@@ -3873,7 +3902,11 @@ function S.cast(p,move,opts)
 	local tpos,thum=lockTarget(p,cf)
 	local ctx={pulse=move.Src=="Fruit" and move.Key=="F",character=p.Character,p=p,cf=cf,tpos=tpos,thum=thum,seed=math.random(1,100000),onHit=opts and opts.onHit,stat=statOf(move)}
 	local pkt={character=p.Character,src=move.Src,id=move.SrcId,key=move.Key,caster=p.UserId,cf=cf,tpos=tpos,seed=ctx.seed}
-	if move.Src=="Fruit" and move.Key=="X" then
+	if move.Src=="Fruit" and move.Key=="C" and thum then
+  -- Stop short of the target instead of lunging past it.
+  pkt.lunge=math.max(0,(tpos-cf.Position):Dot(cf.LookVector)-4)
+ end
+ if move.Src=="Fruit" and move.Key=="X" then
   local dest=thum and tpos or cf.Position+cf.LookVector*78
   ctx.shots={}
   for lane=-1,1 do ctx.shots[lane+2]=trajectory(p,cf,dest,lane,move.Theme) end
@@ -5845,7 +5878,12 @@ local function setTravel(mode)
 end
 player:GetAttributeChangedSignal("Traveling"):Connect(function() setTravel(player:GetAttribute("Traveling") or "") end)
 player:GetAttributeChangedSignal("Fruit"):Connect(function() if travelMode~="" then setTravel("") end; refreshChip() end); refreshChip()
-player.CharacterAdded:Connect(function() cleanupTravel(); travelMode="" end)
+local function stopTravel()
+ travelMode=""; travelToken+=1; cleanupTravel()
+end
+player.CharacterAdded:Connect(stopTravel)
+player.CharacterRemoving:Connect(stopTravel)
+script.Destroying:Connect(stopTravel)
 UIS.InputBegan:Connect(function(i,processed)
  if not processed and i.KeyCode==Enum.KeyCode.L and player:GetAttribute("Fruit")=="Light" and player:GetAttribute("Traveling")=="Fly" then
   setTravel(travelMode=="Fly" and "Run" or "Fly")
@@ -5869,9 +5907,11 @@ RunService.Heartbeat:Connect(function(dt)
 		if dir.Magnitude<.1 and hum.MoveDirection.Magnitude>.1 then dir=hum.MoveDirection end   -- touch / gamepad
 		local v=(dir.Magnitude>.1) and dir.Unit*speed or Vector3.zero
   if os.clock()<riseUntil and v.Y>=0 then v=Vector3.new(v.X,math.max(v.Y,28),v.Z) end
-  if UIS:GetFocusedTextBox() then v=Vector3.zero end
-		flyLV.VectorVelocity=flyLV.VectorVelocity:Lerp(v,math.min(1,dt*6))
-		local heading=Vector3.new(cf.LookVector.X,0,cf.LookVector.Z)
+  if UIS:GetFocusedTextBox() or cam.CameraType==Enum.CameraType.Scriptable then v=Vector3.zero end
+		flyLV.VectorVelocity=flyLV.VectorVelocity:Lerp(v,1-math.exp(-dt*8))
+		-- The cinematic camera orbits the target independently of the pilot.
+  if cam.CameraType==Enum.CameraType.Scriptable then return end
+  local heading=Vector3.new(cf.LookVector.X,0,cf.LookVector.Z)
   if heading.Magnitude>.01 then flyAO.CFrame=CFrame.lookAt(Vector3.zero,heading) end
 	elseif travelMode=="Skate" or travelMode=="Run" then
 		hum.WalkSpeed=speed
@@ -6502,6 +6542,16 @@ local function spec(pkt)
 	else local s=Config.Styles[pkt.id]; return s and s.ByKey[pkt.key] end
 end
 -- the caster's own dash (the server approved it and checks hits along the path)
+local dashSequence=0
+local dashBase,dashTween
+local function clearDashZoom()
+ dashSequence+=1
+ if dashTween then dashTween:Cancel(); dashTween=nil end
+ if dashBase then
+  if workspace.CurrentCamera==dashBase.cam then dashBase.cam.FieldOfView=dashBase.fov end
+  dashBase=nil
+ end
+end
 local function dash(ctx,d)
 	local char=ctx.char; local root=ctx.root; if not root then return end
 	local cam=workspace.CurrentCamera; local cl=cam.CFrame.LookVector
@@ -6515,8 +6565,18 @@ local function dash(ctx,d)
  local lv=Instance.new("LinearVelocity"); lv.Attachment0=att; lv.RelativeTo=Enum.ActuatorRelativeTo.World
 	lv.VelocityConstraintMode=Enum.VelocityConstraintMode.Vector; lv.MaxForce=1e7; lv.VectorVelocity=dir*(d.dist/d.dur); lv.Parent=root
 	Debris:AddItem(lv,d.dur)
-	TS:Create(cam,TweenInfo.new(.08),{FieldOfView=70+12}):Play()
-	task.delay(.12,function() TS:Create(cam,TweenInfo.new(.35),{FieldOfView=70}):Play() end)
+	clearDashZoom()
+ local token=dashSequence
+ local initial=cam.FieldOfView
+ dashBase={cam=cam,fov=initial}
+ dashTween=TS:Create(cam,TweenInfo.new(.08),{FieldOfView=math.min(120,initial+12)})
+ dashTween:Play()
+ task.delay(.12,function()
+  if token~=dashSequence then return end
+  dashTween=TS:Create(cam,TweenInfo.new(.35),{FieldOfView=initial})
+  dashTween:Play()
+  task.delay(.36,function() if token==dashSequence then dashBase=nil; dashTween=nil end end)
+ end)
 	task.delay(d.dur,function() if flight and flight.Parent then flight.Enabled=true end; if root.Parent then root.AssemblyLinearVelocity=Vector3.new(dir.X*16,root.AssemblyLinearVelocity.Y,dir.Z*16) end end)
 end
 
@@ -6542,6 +6602,7 @@ local function smooth(t)
  return t*t*(3-2*t)
 end
 local function ultimate(pkt,move,char)
+ clearDashZoom()
  releaseShot()
  if endTravelShot then endTravelShot() end
  local cam=workspace.CurrentCamera
@@ -6652,6 +6713,7 @@ fxRemote.OnClientEvent:Connect(function(pkt)
     V.proj(b.kind,shot.start,shot.finish,shot.duration,b.size,b.th,shot.points)
     if b.lane==1 then
      task.delay(shot.duration,function()
+      if caster.Character~=original or not h.Parent or h.Health<=0 then return end
       local th=b.th
       local impact={cf=pkt.cf,tpos=shot.finish,seed=pkt.seed}
       local shape=({venom="pool",magma="pool",dark="vortex",sand="vortex",lightning="beam",light="beam",blade="spikes",diamond="spikes",ice="spikes",dragon="pillar",fire="pillar",kitsune="vortex",rocket="slam",pain="slam",dough="slam"})[th] or "ring"
@@ -6667,14 +6729,18 @@ fxRemote.OnClientEvent:Connect(function(pkt)
 				local c0=(rn.at=="front") and (pkt.cf.Position+pkt.cf.LookVector*(rn.f or 26)) or pkt.tpos
 				for i=1,rn.n do
 					task.delay((i-1)*rn.every,function()
-						if caster.Character~=original or not original.Parent then return end
+						if caster.Character~=original or not original.Parent or not h.Parent or h.Health<=0 then return end
       local to=c0+K.rainOffset(pkt.seed,i,rn.spread or 16)
 						-- Use the exact same impact point as the server.
 						V.proj(rn.proj,to+Vector3.new((i%3-1)*6,rn.h or 75,(i%2-.5)*6),to,rn.fall or .45,rn.size or 3,rn.th)
 					end)
 				end
 			end
-			if st.dash and caster==player then dash(ctx,st.dash) end
+			if st.dash and caster==player then
+    local d=st.dash
+    if pkt.lunge then d={dur=d.dur,dist=math.min(d.dist,pkt.lunge)} end
+    if d.dist>.1 then dash(ctx,d) end
+   end
 		end)
 	end
 end)
@@ -6690,6 +6756,7 @@ local function finish()
 end
 endTravelShot=finish
 local function reveal()
+ clearDashZoom()
  releaseShot()
  finish()
  local mode=player:GetAttribute("Traveling")
@@ -6733,7 +6800,8 @@ local function reveal()
  local start=os.clock()
  connection=Run.RenderStepped:Connect(function()
   local u=(os.clock()-start)/1.55
-  if player:GetAttribute("Stunned") then finish(); return end
+  local human=char:FindFirstChildOfClass("Humanoid")
+  if not human or human.Health<=0 or player:GetAttribute("Stunned") then finish(); return end
   if u>=1 or char~=player.Character or not root.Parent then finish(); return end
   local ease=1-(1-math.min(u*5,(1-u)*5,1))^3
   top.Position=UDim2.fromScale(0,-.1*(1-ease)); bottom.Position=UDim2.fromScale(0,1-.1*ease)
@@ -6746,6 +6814,8 @@ end
 player:GetAttributeChangedSignal("Traveling"):Connect(reveal)
 player:GetAttributeChangedSignal("Fruit"):Connect(finish)
 player.CharacterRemoving:Connect(finish)
+player.CharacterRemoving:Connect(clearDashZoom)
+script.Destroying:Connect(clearDashZoom)
 input.WindowFocusReleased:Connect(finish)
 script.Destroying:Connect(finish)
 ]]></ProtectedString></Properties></Item><Item class="LocalScript" referent="RBX09000007"><Properties><string name="Name">StatsUI.client</string><ProtectedString name="Source"><![CDATA[--[[
